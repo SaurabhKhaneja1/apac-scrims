@@ -186,8 +186,37 @@ function calendar(p){
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
+function playerList(players){
+ if(!players)return '<p>Sign in to view players</p>'
+ return '<ul class="players">'+players.split(',').map(name=>
+   '<li><span aria-hidden="true">'+esc(name.trim().slice(0,1).toUpperCase())+'</span>'+esc(name.trim())+'</li>'
+ ).join('')+'</ul>'
+}
+function editRosterButton(){
+ if(!me||!['Verified','Pending'].includes(me.status))return ''
+ return btn(me.proposedPlayers?'Edit pending changes':'Edit roster','roster')
+}
 function directory(){
- main.innerHTML=title('APAC teams',!me&&d.user?primary('Register team','team'):'')+'<div class="grid">'+d.teams.filter(t=>t.status==='Verified').map(t=>'<div class="panel flex">'+team(t)+'<div class="right">'+tier(t.tier)+'</div></div>').join('')+'</div>'
+ const teams=d.teams.filter(t=>t.status==='Verified'||(t.id===me?.id&&t.status==='Pending'))
+ teams.sort((a,b)=>Number(b.id===me?.id)-Number(a.id===me?.id))
+ const cards=teams.map(t=>{
+   const mine=t.id===me?.id
+   const status=t.status==='Verified'?tier(t.tier):'<span class="tag">Pending</span>'
+   let feedback=''
+   if(mine&&t.proposedPlayers)feedback='<p>Awaiting approval · '+esc(t.proposedPlayers.split(',').join(' · '))+'</p>'
+   if(mine&&t.rosterFeedback)feedback='<p>Change declined · '+esc(t.rosterFeedback)+'</p>'
+   return '<article class="panel roster"><div class="flex">'+team(t)+'<div class="right">'+status+'</div></div>'
+     +playerList(t.players)+feedback+(mine?editRosterButton():'')+'</article>'
+ }).join('')
+ main.innerHTML=title('APAC teams',!me&&d.user?primary('Register team','team'):'')
+   +(cards?'<div class="grid">'+cards+'</div>':empty('No verified teams yet.'))
+}
+function editRoster(){
+ const fields=(me.proposedPlayers||me.players).split(',').map((name,i)=>
+   field('Player '+(i+1)+' · Epic ID','player'+i,'text','maxlength="148" pattern="[^,]+" value="'+esc(name.trim())+'"')
+ ).join('')
+ const hint=me.status==='Verified'?'Your current lineup stays active until an admin approves the changes.':'An admin will review the updated lineup with your application.'
+ return popup('Edit roster',team(me)+form('roster','<p>'+hint+'</p>'+fields,me.status==='Verified'?'Submit for review':'Update application'))
 }
 function popup(name,body){modal.innerHTML=title(name,btn(icon('close'),'close','','plain'))+body+'<p class="error" role="alert" id="error"></p>';modal.setAttribute('aria-label',modal.querySelector('h2').textContent);modal.querySelector('[data-do=close]').setAttribute('aria-label','Close');modal.showModal()}
 function field(label,name,type='text',extra=''){return '<label>'+label+'<input required name="'+name+'" type="'+type+'" '+extra+'></label>'}
@@ -221,9 +250,10 @@ document.addEventListener('click',e=>{
    return api('state',{},'',v)
  }
  if(a==='tab'||a==='clear'){if(a==='tab')tab=id;filters={};return render()}
+ if(a==='roster')return editRoster()
  if(a==='profile'){
  if(!d.user)return auth()
- return popup(esc(d.user.name),'<div class="stack">'+(me?team(me)+'<p>'+esc(me.players)+'<br>'+me.status+' '+(me.tier?tier(me.tier):'')+'</p>':'')+(!me||me.status==='Rejected'?primary('Register APAC team','team'):'')+(d.demo?'<p>Demo accounts use fictional teams. Switch captains to review a request.</p><label>View as<select id="switch">'+d.accounts.map((x,i)=>'<option value="'+i+'" '+(x===d.user.name?'selected':'')+'>'+esc(d.teams.find(t=>t.owner===i)?.name||x)+'</option>').join('')+'</select></label>'+btn('Switch captain','switch')+primary('Sign in or register','auth')+(d.user.name===d.accounts[0]?btn('Reset sample data','reset','','plain'):''):btn('Sign out','logout'))+'</div>')
+ return popup(esc(d.user.name),'<div class="stack">'+(me?team(me)+'<p>'+esc(me.players)+'<br>'+me.status+' '+(me.tier?tier(me.tier):'')+'</p>':'')+editRosterButton()+(!me||me.status==='Rejected'?primary('Register APAC team','team'):'')+(d.demo?'<p>Demo accounts use fictional teams. Switch captains to review a request.</p><label>View as<select id="switch">'+d.accounts.map((x,i)=>'<option value="'+i+'" '+(x===d.user.name?'selected':'')+'>'+esc(d.teams.find(t=>t.owner===i)?.name||x)+'</option>').join('')+'</select></label>'+btn('Switch captain','switch')+primary('Sign in or register','auth')+(d.user.name===d.accounts[0]?btn('Reset sample data','reset','','plain'):''):btn('Sign out','logout'))+'</div>')
  }
  if(a==='auth'||a==='signup')return auth(a==='signup')
  if(a==='demo'||a==='switch')return api('demo',{id:a==='switch'?Number($('switch').value):id},'Demo captain selected','Find scrims')
@@ -243,6 +273,15 @@ modal.onsubmit=e=>{
  e.preventDefault()
  let f=e.target,a=f.dataset.action,data=Object.fromEntries(new FormData(f))
  if(d.management&&(Object.hasOwn(adminLabels,a)||a==='editTeam'||a==='rejectTeam'))return submitAdmin(a,Number(f.dataset.id),data)
+ if(a==='roster'){
+   const players=[data.player0,data.player1,data.player2].map(name=>name.trim()).join(',')
+   const previous=me.proposedPlayers||me.players
+   const normalize=value=>value.split(',').map(name=>name.trim()).join(',')
+   if(players===normalize(previous))return modal.close()
+   let msg='Application updated'
+   if(me.status==='Verified')msg=players===normalize(me.players)?'Roster change withdrawn':'Roster sent for review'
+   return api(a,{players,team:me.id,previous,current:me.players},msg,'Teams')
+ }
  if(a==='post')data.start=new Date(data.start).getTime()
  if(a==='cancel')data.post=Number(f.dataset.id)
  

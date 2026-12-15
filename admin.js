@@ -16,9 +16,12 @@ function slotStatus(p){
 function requestStatus(r){
  return r.status==='Pending'&&d.management.posts[r.post].start<=Date.now()?'Expired':r.status
 }
+function needsReview(t){
+ return t.status==='Pending'||(t.status==='Verified'&&t.proposedPlayers)
+}
 function admin(){
  const m=d.management
- const pendingTeams=d.teams.filter(t=>t.status==='Pending')
+ const pendingTeams=d.teams.filter(needsReview)
  const totals=[pendingTeams.length,d.teams.length,m.users.length,m.posts.filter(p=>slotStatus(p)==='Open').length,
    m.requests.filter(r=>requestStatus(r)==='Pending').length,m.posts.filter(p=>slotStatus(p)==='Booked').length]
  const cards=['Pending applications','Teams','Accounts','Open listings','Pending requests','Active bookings']
@@ -66,12 +69,12 @@ function adminRows(){
  const m=d.management,rows=[]
  const add=(status,text,html)=>rows.push({status,text,html})
  if(['Teams','Applications'].includes(section))for(const t of d.teams){
-   if(section==='Applications'&&t.status!=='Pending')continue
+   if(section==='Applications'&&!needsReview(t))continue
    const captain=m.users[t.owner]
    const info=captain.name+(t.tier?' · Tier '+t.tier:'')+(captain.suspended?' · Account suspended':'')
    let controls=btn('Edit','editTeam',t.id)
    if(!captain.suspended){
-     if(t.status==='Pending')controls+=primary('Review','reviewTeam',t.id)
+     if(needsReview(t))controls+=primary(t.proposedPlayers?'Review roster':'Review','reviewTeam',t.id)
      if(t.status==='Verified')controls+=btn('Suspend','suspendTeam',t.id)
      if(t.status==='Suspended')controls+=btn('Restore','restoreTeam',t.id)
    }
@@ -121,9 +124,15 @@ function adminClick(a,v,id){
  }
  if(a==='reviewTeam'){
    const t=getTeam(id)
+   if(t.proposedPlayers){
+     return popup('Review roster change',team(t)+'<p>Current lineup</p>'+playerList(t.players)
+       +'<p>Proposed lineup</p>'+playerList(t.proposedPlayers)
+       +'<div class="stack">'+primary('Approve changes','approveTeam',id)+btn('Reject changes','rejectTeam',id)+'</div>')
+   }
    return popup('Review application',team(t)+'<p>Captain · '+esc(m.users[t.owner].name)+'<br>Epic IDs · '+esc(t.players)+'<br>Discord · '+esc(t.contact)+'</p><p>Evidence · '+esc(t.proof)+'</p><div class="stack"><p>S through D correspond to top 4, 8, 16, 32 and 64. U is unseeded.</p><label>Assign tier<select id="reviewTier">'+options(adminTiers,'U')+'</select></label>'+primary('Approve team','approveTeam',id)+btn('Reject application','rejectTeam',id)+'</div>')
  }
- if(a==='approveTeam')return api('review',{approve:true,tier:$('reviewTier').value,team:id,version:m.version},'Team approved')
+ if(a==='approveTeam')return api('review',{approve:true,tier:$('reviewTier')?.value||getTeam(id).tier,team:id,version:m.version},getTeam(id).proposedPlayers?'Roster approved':'Team approved')
+ if(a==='rejectTeam'&&getTeam(id).proposedPlayers)return popup('Reject roster change',form(a,field('Reason shown to captain','reason','text','maxlength="200"'),'Reject changes',id))
  if(a==='rejectTeam')return popup('Reject application',form(a,field('Reason shown to captain','reason','text','maxlength="200"'),'Reject team',id))
  if(a==='editTeam'){
    const t=getTeam(id)

@@ -85,6 +85,13 @@ form .primary{margin-top:4px}
 svg{flex-shrink:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .grid .panel{margin:0}
+.roster{display:flex;flex-direction:column;gap:14px}
+.roster button{margin-top:auto}
+.players{padding:0;margin:0;list-style:none}
+.players li{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.players li span{display:grid;place-items:center;width:28px;height:28px;flex:none;background:#243043;color:#b5cffa;border-radius:50%;font-size:12px;font-weight:700}
+.players li:nth-child(2) span{background:#342942;color:#d8b9ff}
+.players li:nth-child(3) span{background:#1e3833;color:#90e3c5}
 .panel .flex,.panel .title{flex-wrap:wrap}
 .panel .title{margin:10px 0}
 .plain{font-size:13px}

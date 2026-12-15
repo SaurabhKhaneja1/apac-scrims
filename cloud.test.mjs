@@ -84,6 +84,19 @@ test('hosted identity, booking concurrency and authorization', async t => {
     const review = await host('review', { team: id, approve: true, tier: 'A', version: management.version })
     assert.equal(review.teams[id].status, 'Verified')
   }
+  const update = { team: 1, previous: 'a,b,c', current: 'a,b,c', players: 'a,b,New Player' }
+  assert((await rival('roster', update)).error)
+  assert((await away('roster', {...update,players:'a,A,c'})).error)
+  assert.equal((await away('roster', update)).me.proposedPlayers, update.players)
+  assert.equal((await rival('state')).teams[1].players, 'a,b,c')
+  assert.equal((await rival('state')).teams[1].proposedPlayers, undefined)
+  assert.equal((await request({action:'state'})).teams[1].players, undefined)
+  const version = (await host('state')).management.version
+  await host('review', {team:1,approve:true,tier:'U',version})
+  const changed = (await rival('state')).teams[1]
+  assert.equal(changed.players, update.players)
+  assert.equal(changed.tier, 'A')
+  assert((await away('roster', update)).error)
   await host('post', { start: Date.now() + 3600000, duration: 60, level: 'Open', server: 'ASM' })
   const requests = await Promise.all([away('request', { post: 0 }), rival('request', { post: 0 })])
   assert(requests.every(result => result.status === 200))
