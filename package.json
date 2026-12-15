@@ -1,0 +1,10 @@
+{
+  "name": "apac-scrims",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node build-cloud.js",
+    "start": "node launch.js",
+    "test": "node test.js && node --test cloud.test.mjs"
+  }
+}

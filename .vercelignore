@@ -1,0 +1,17 @@
+.env*
+*.sqlite*
+*.db
+*.log
+*.zip
+*.png
+dist/
+node_modules/
+APAC-Scrims.html
+session.md
+Start.cmd
+launch.js
+server.js
+test.js
+cloud.test.mjs
+browser-test.cjs
+build.js

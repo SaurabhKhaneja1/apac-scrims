@@ -1,0 +1,12 @@
+.env*
+!.env.example
+.vercel/
+node_modules/
+dist/
+*.sqlite*
+*.db
+*.log
+*.zip
+*.png
+APAC-Scrims.html
+session.md
